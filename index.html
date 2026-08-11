@@ -42,6 +42,18 @@ tailwind.config = {
 <!-- Main Content -->
 <main class="max-w-5xl mx-auto px-4 py-6">
 
+<!-- Currency Toggle -->
+<div class="bg-gray-800 rounded-xl p-4 border border-gray-700 shadow-lg mb-6">
+  <div class="flex items-center justify-between flex-wrap gap-3">
+    <span class="text-sm font-medium text-gray-300">Currency</span>
+    <div class="flex bg-gray-700 rounded-lg overflow-hidden" id="currency-toggle">
+      <button onclick="setCurrency('GBP')" data-currency="GBP" class="px-4 py-1.5 text-sm font-medium bg-forest-600 text-white transition-colors">&pound; GBP</button>
+      <button onclick="setCurrency('USD')" data-currency="USD" class="px-4 py-1.5 text-sm font-medium text-gray-300 transition-colors">$ USD</button>
+      <button onclick="setCurrency('EUR')" data-currency="EUR" class="px-4 py-1.5 text-sm font-medium text-gray-300 transition-colors">&euro; EUR</button>
+    </div>
+  </div>
+</div>
+
 <!-- Tabs -->
 <div class="flex overflow-x-auto border-b border-gray-700 mb-6 gap-1" id="tabs">
   <button onclick="switchTab('gravel')" data-tab="gravel" class="tab-active whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors hover:text-forest-400">Gravel &amp; Sand</button>
@@ -110,6 +122,41 @@ tailwind.config = {
       <span id="out-cost-range" class="ml-1 text-white font-semibold">$0 - $0</span>
     </div>
     <div id="out-breakdown" class="space-y-2 text-sm">
+    </div>
+  </div>
+
+  <!-- Item Cost Settings -->
+  <div class="bg-gray-800 rounded-xl border border-gray-700 shadow-lg mb-6 overflow-hidden">
+    <button onclick="toggleCostSettings()" class="w-full flex items-center justify-between px-6 py-4 hover:bg-gray-750 transition-colors" id="cost-settings-toggle">
+      <span class="text-md font-semibold text-forest-400">Item Cost Settings</span>
+      <svg id="cost-settings-chevron" class="w-5 h-5 text-gray-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7"/></svg>
+    </button>
+    <div id="cost-settings-panel" class="hidden px-6 pb-5 space-y-4">
+      <p class="text-xs text-gray-400">Enter your supplier prices to get accurate cost estimates.</p>
+      <!-- Cost per Bag -->
+      <div>
+        <label class="flex justify-between text-sm text-gray-300 mb-1">
+          <span>Cost per Bag</span>
+          <span id="cost-bag-currency" class="text-forest-400 font-medium">&pound;</span>
+        </label>
+        <input type="number" id="inp-cost-bag" min="0" step="0.01" value="4.50" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" oninput="updateCalc()">
+      </div>
+      <!-- Cost per Ton/Tonne -->
+      <div>
+        <label class="flex justify-between text-sm text-gray-300 mb-1">
+          <span>Cost per <span id="cost-ton-label">Tonne</span></span>
+          <span id="cost-ton-currency" class="text-forest-400 font-medium">&pound;</span>
+        </label>
+        <input type="number" id="inp-cost-ton" min="0" step="0.01" value="50.00" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" oninput="updateCalc()">
+      </div>
+      <!-- Cost per Kg -->
+      <div>
+        <label class="flex justify-between text-sm text-gray-300 mb-1">
+          <span>Cost per Kg</span>
+          <span id="cost-kg-currency" class="text-forest-400 font-medium">&pound;</span>
+        </label>
+        <input type="number" id="inp-cost-kg" min="0" step="0.01" value="0.10" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" oninput="updateCalc()">
+      </div>
     </div>
   </div>
 
@@ -215,7 +262,7 @@ tailwind.config = {
                 <th class="py-2 text-forest-400 font-semibold">To</th>
               </tr>
             </thead>
-            <tbody class="text-gray-300">
+            <tbody class="text-gray-300" id="quick-ref-tbody">
               <tr class="border-b border-gray-700">
                 <td class="py-2.5 pr-4">1 Cubic Yard</td>
                 <td class="py-2.5">27 Cubic Feet (~1.35 Tons of gravel)</td>
@@ -228,9 +275,13 @@ tailwind.config = {
                 <td class="py-2.5 pr-4">1 Meter</td>
                 <td class="py-2.5">3.281 Feet / 39.37 Inches</td>
               </tr>
-              <tr>
+              <tr class="border-b border-gray-700">
                 <td class="py-2.5 pr-4">1 Ton (US)</td>
                 <td class="py-2.5">2,000 lbs (~0.907 Metric Tonnes)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4">Avg Cost/Ton</td>
+                <td class="py-2.5" id="quick-ref-cost">&pound;50.00 per tonne</td>
               </tr>
             </tbody>
           </table>
@@ -249,6 +300,70 @@ tailwind.config = {
 // State
 let currentTab = 'gravel';
 let unit = 'imperial';
+let currency = 'GBP';
+
+// Currency configuration
+const currencyConfig = {
+  GBP: { symbol: '\u00A3', defaults: { bag: 4.50, ton: 50.00, kg: 0.10 }, tonLabel: 'Tonne' },
+  USD: { symbol: '$', defaults: { bag: 6.00, ton: 65.00, kg: 0.12 }, tonLabel: 'Ton' },
+  EUR: { symbol: '\u20AC', defaults: { bag: 5.50, ton: 60.00, kg: 0.11 }, tonLabel: 'Tonne' }
+};
+
+function getCurrencySymbol() {
+  return currencyConfig[currency].symbol;
+}
+
+function setCurrency(c) {
+  currency = c;
+  // Update toggle buttons
+  document.querySelectorAll('#currency-toggle button').forEach(btn => {
+    if (btn.dataset.currency === c) {
+      btn.className = 'px-4 py-1.5 text-sm font-medium bg-forest-600 text-white transition-colors';
+    } else {
+      btn.className = 'px-4 py-1.5 text-sm font-medium text-gray-300 transition-colors';
+    }
+  });
+  // Update cost input defaults
+  const cfg = currencyConfig[c];
+  document.getElementById('inp-cost-bag').value = cfg.defaults.bag.toFixed(2);
+  document.getElementById('inp-cost-ton').value = cfg.defaults.ton.toFixed(2);
+  document.getElementById('inp-cost-kg').value = cfg.defaults.kg.toFixed(2);
+  // Update currency labels
+  document.getElementById('cost-bag-currency').textContent = cfg.symbol;
+  document.getElementById('cost-ton-currency').textContent = cfg.symbol;
+  document.getElementById('cost-kg-currency').textContent = cfg.symbol;
+  document.getElementById('cost-ton-label').textContent = cfg.tonLabel;
+  updateQuickRefCost();
+  updateCalc();
+}
+
+function toggleCostSettings() {
+  const panel = document.getElementById('cost-settings-panel');
+  const chevron = document.getElementById('cost-settings-chevron');
+  if (panel.classList.contains('hidden')) {
+    panel.classList.remove('hidden');
+    chevron.style.transform = 'rotate(180deg)';
+  } else {
+    panel.classList.add('hidden');
+    chevron.style.transform = 'rotate(0deg)';
+  }
+}
+
+function getUserCosts() {
+  return {
+    bag: parseFloat(document.getElementById('inp-cost-bag').value) || 0,
+    ton: parseFloat(document.getElementById('inp-cost-ton').value) || 0,
+    kg: parseFloat(document.getElementById('inp-cost-kg').value) || 0
+  };
+}
+
+function formatCostRange(lowEstimate, highEstimate) {
+  const sym = getCurrencySymbol();
+  // High estimate includes 10-15% margin (use 10% for low end, 15% for high end)
+  const low = lowEstimate.toFixed(2);
+  const high = (highEstimate * 1.15).toFixed(2);
+  return `${sym}${low} \u2013 ${sym}${high}`;
+}
 
 // Material data: { name, density (tons/cu yd), costPerUnit [low, high] per ton or per cu yd }
 const materials = {
@@ -399,19 +514,25 @@ function calcGravel(l, w, d, mat, isMetric) {
     volCuYd = (areaFt * (d / 12)) / 27;
   }
   const tons = volCuYd * mat.density;
-  const costLow = (tons * mat.cost[0]).toFixed(0);
-  const costHigh = (tons * mat.cost[1]).toFixed(0);
+  const userCosts = getUserCosts();
+  const sym = getCurrencySymbol();
+  // Use cost per ton from user settings
+  const baseCost = tons * userCosts.ton;
+  // Low estimate is base cost with 10% margin, high is base with 15% margin
+  const costLow = baseCost * 1.10;
+  const costHigh = baseCost * 1.15;
 
   return {
     primary: tons.toFixed(2),
     primaryUnit: 'Tons',
-    costRange: `$${costLow} - $${costHigh}`,
+    costRange: `${sym}${costLow.toFixed(2)} \u2013 ${sym}${costHigh.toFixed(2)}`,
     breakdown: [
-      { label: 'Area', value: isMetric ? `${(l*w).toFixed(2)} m²` : `${areaFt.toFixed(2)} sq ft` },
+      { label: 'Area', value: isMetric ? `${(l*w).toFixed(2)} m\u00B2` : `${areaFt.toFixed(2)} sq ft` },
       { label: 'Volume', value: `${volCuYd.toFixed(2)} cu yd` },
       { label: 'Material', value: mat.name },
       { label: 'Density', value: `${mat.density} tons/cu yd` },
       { label: 'Weight', value: `${tons.toFixed(2)} tons` },
+      { label: 'Unit Rate', value: `${sym}${userCosts.ton.toFixed(2)} / ton` },
     ]
   };
 }
@@ -425,19 +546,24 @@ function calcTopsoil(l, w, d, mat, isMetric) {
     volCuYd = (l * w * (d / 12)) / 27;
   }
   const bags = Math.ceil(volCuYd * mat.bagsPerCuYd);
-  const costLow = (volCuYd * mat.cost[0]).toFixed(0);
-  const costHigh = (volCuYd * mat.cost[1]).toFixed(0);
+  const userCosts = getUserCosts();
+  const sym = getCurrencySymbol();
+  // Use cost per bag from user settings
+  const baseCost = bags * userCosts.bag;
+  const costLow = baseCost * 1.10;
+  const costHigh = baseCost * 1.15;
 
   return {
     primary: volCuYd.toFixed(2),
     primaryUnit: isMetric ? 'Cubic Meters' : 'Cubic Yards',
-    costRange: `$${costLow} - $${costHigh}`,
+    costRange: `${sym}${costLow.toFixed(2)} \u2013 ${sym}${costHigh.toFixed(2)}`,
     breakdown: [
-      { label: 'Area', value: isMetric ? `${(l*w).toFixed(2)} m²` : `${(l*w).toFixed(2)} sq ft` },
-      { label: 'Volume', value: isMetric ? `${(l*w*(d/100)).toFixed(2)} m³` : `${volCuYd.toFixed(2)} cu yd` },
+      { label: 'Area', value: isMetric ? `${(l*w).toFixed(2)} m\u00B2` : `${(l*w).toFixed(2)} sq ft` },
+      { label: 'Volume', value: isMetric ? `${(l*w*(d/100)).toFixed(2)} m\u00B3` : `${volCuYd.toFixed(2)} cu yd` },
       { label: 'Estimated Bags', value: `${bags} bags` },
       { label: 'Material', value: mat.name },
       { label: 'Coverage Weight', value: `${(volCuYd * mat.density).toFixed(2)} tons` },
+      { label: 'Unit Rate', value: `${sym}${userCosts.bag.toFixed(2)} / bag` },
     ]
   };
 }
@@ -451,9 +577,11 @@ function calcConcrete(l, w, d, mat, isMetric) {
     volCuYd = (l * w * (d / 12)) / 27;
   }
 
+  const userCosts = getUserCosts();
+  const sym = getCurrencySymbol();
   let primary, primaryUnit, costLow, costHigh;
   const breakdown = [
-    { label: 'Slab Area', value: isMetric ? `${(l*w).toFixed(2)} m²` : `${(l*w).toFixed(2)} sq ft` },
+    { label: 'Slab Area', value: isMetric ? `${(l*w).toFixed(2)} m\u00B2` : `${(l*w).toFixed(2)} sq ft` },
     { label: 'Slab Volume', value: `${volCuYd.toFixed(2)} cu yd` },
     { label: 'Mix Type', value: mat.name },
   ];
@@ -462,19 +590,25 @@ function calcConcrete(l, w, d, mat, isMetric) {
     const bags = Math.ceil(volCuYd / mat.yieldPerBag);
     primary = bags;
     primaryUnit = 'Bags of Premix';
-    costLow = (bags * mat.cost[0]).toFixed(0);
-    costHigh = (bags * mat.cost[1]).toFixed(0);
+    // Use cost per bag from user settings
+    const baseCost = bags * userCosts.bag;
+    costLow = baseCost * 1.10;
+    costHigh = baseCost * 1.15;
     breakdown.push({ label: 'Bags Needed', value: `${bags}` });
     breakdown.push({ label: 'Yield per Bag', value: `${mat.yieldPerBag} cu yd` });
+    breakdown.push({ label: 'Unit Rate', value: `${sym}${userCosts.bag.toFixed(2)} / bag` });
   } else {
     primary = volCuYd.toFixed(2);
     primaryUnit = 'Cubic Yards (Ready-Mix)';
-    costLow = (volCuYd * mat.cost[0]).toFixed(0);
-    costHigh = (volCuYd * mat.cost[1]).toFixed(0);
+    // Use cost per ton from user settings for ready-mix delivery
+    const baseCost = volCuYd * userCosts.ton;
+    costLow = baseCost * 1.10;
+    costHigh = baseCost * 1.15;
     breakdown.push({ label: 'Truck Volume', value: `${volCuYd.toFixed(2)} cu yd` });
+    breakdown.push({ label: 'Unit Rate', value: `${sym}${userCosts.ton.toFixed(2)} / cu yd` });
   }
 
-  return { primary, primaryUnit, costRange: `$${costLow} - $${costHigh}`, breakdown };
+  return { primary, primaryUnit, costRange: `${sym}${costLow.toFixed(2)} \u2013 ${sym}${costHigh.toFixed(2)}`, breakdown };
 }
 
 function calcTurf(l, w, mat, isMetric) {
@@ -486,20 +620,25 @@ function calcTurf(l, w, mat, isMetric) {
   }
   const wasteMultiplier = 1.10;
   const totalArea = area * wasteMultiplier;
-  const areaUnit = isMetric ? 'm²' : 'sq ft';
-  const costLow = (totalArea * mat.cost[0]).toFixed(0);
-  const costHigh = (totalArea * mat.cost[1]).toFixed(0);
+  const areaUnit = isMetric ? 'm\u00B2' : 'sq ft';
+  const userCosts = getUserCosts();
+  const sym = getCurrencySymbol();
+  // For turf/pavers, use cost per kg as a proxy for cost per sq ft/m2
+  // (user can set this to their per-unit-area cost)
+  const baseCost = totalArea * userCosts.kg;
+  const costLow = baseCost * 1.10;
+  const costHigh = baseCost * 1.15;
 
   return {
     primary: totalArea.toFixed(1),
     primaryUnit: isMetric ? 'Square Meters (incl. 10% waste)' : 'Square Feet (incl. 10% waste)',
-    costRange: `$${costLow} - $${costHigh}`,
+    costRange: `${sym}${costLow.toFixed(2)} \u2013 ${sym}${costHigh.toFixed(2)}`,
     breakdown: [
       { label: 'Base Area', value: `${area.toFixed(2)} ${areaUnit}` },
       { label: 'Waste Overlap (+10%)', value: `${(area * 0.10).toFixed(2)} ${areaUnit}` },
       { label: 'Total Coverage', value: `${totalArea.toFixed(2)} ${areaUnit}` },
       { label: 'Material', value: mat.name },
-      { label: 'Price per ' + areaUnit, value: `$${mat.cost[0]} - $${mat.cost[1]}` },
+      { label: 'Unit Rate', value: `${sym}${userCosts.kg.toFixed(2)} / ${areaUnit}` },
     ]
   };
 }
@@ -622,9 +761,20 @@ function performConversion() {
 // Initialize converter
 updateConvUnits();
 
+function updateQuickRefCost() {
+  const cfg = currencyConfig[currency];
+  const sym = cfg.symbol;
+  const tonLabel = cfg.tonLabel.toLowerCase();
+  const costRef = document.getElementById('quick-ref-cost');
+  if (costRef) {
+    costRef.textContent = `${sym}${cfg.defaults.ton.toFixed(2)} per ${tonLabel}`;
+  }
+}
+
 // Init
 populateMaterials();
 updateDepthVisibility();
+updateQuickRefCost();
 updateCalc();
 </script>
 </body>
