@@ -154,6 +154,93 @@ tailwind.config = {
 </div>
 </main>
 
+<!-- Unit Conversion Table Section -->
+<section class="max-w-5xl mx-auto px-4 py-6">
+  <div class="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
+    <h2 class="text-xl font-semibold mb-6 text-forest-400">Unit Conversion Table</h2>
+
+    <div class="grid md:grid-cols-2 gap-6">
+
+      <!-- Interactive Unit Converter -->
+      <div>
+        <h3 class="text-md font-semibold text-white mb-4">Interactive Converter</h3>
+        <div class="space-y-4">
+          <!-- Category Select -->
+          <div>
+            <label class="text-sm text-gray-300 mb-1 block">Category</label>
+            <select id="conv-category" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" onchange="updateConvUnits()">
+              <option value="length">Length</option>
+              <option value="area">Area</option>
+              <option value="volume">Volume</option>
+              <option value="weight">Weight</option>
+            </select>
+          </div>
+
+          <!-- Input Value -->
+          <div>
+            <label class="text-sm text-gray-300 mb-1 block">Value</label>
+            <input type="number" id="conv-input-value" value="1" step="0.01" min="0" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" oninput="performConversion()">
+          </div>
+
+          <!-- From Unit -->
+          <div>
+            <label class="text-sm text-gray-300 mb-1 block">From</label>
+            <select id="conv-from-unit" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" onchange="performConversion()">
+            </select>
+          </div>
+
+          <!-- To Unit -->
+          <div>
+            <label class="text-sm text-gray-300 mb-1 block">To</label>
+            <select id="conv-to-unit" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100" onchange="performConversion()">
+            </select>
+          </div>
+
+          <!-- Conversion Result -->
+          <div class="bg-gray-700/50 rounded-lg p-4 text-center">
+            <div id="conv-result" class="text-2xl font-bold text-white">1</div>
+            <div id="conv-result-label" class="text-sm text-forest-400 mt-1">Feet</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Reference Table -->
+      <div>
+        <h3 class="text-md font-semibold text-white mb-4">Quick Reference</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-gray-600">
+                <th class="py-2 pr-4 text-forest-400 font-semibold">From</th>
+                <th class="py-2 text-forest-400 font-semibold">To</th>
+              </tr>
+            </thead>
+            <tbody class="text-gray-300">
+              <tr class="border-b border-gray-700">
+                <td class="py-2.5 pr-4">1 Cubic Yard</td>
+                <td class="py-2.5">27 Cubic Feet (~1.35 Tons of gravel)</td>
+              </tr>
+              <tr class="border-b border-gray-700">
+                <td class="py-2.5 pr-4">1 Square Meter</td>
+                <td class="py-2.5">10.764 Square Feet</td>
+              </tr>
+              <tr class="border-b border-gray-700">
+                <td class="py-2.5 pr-4">1 Meter</td>
+                <td class="py-2.5">3.281 Feet / 39.37 Inches</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4">1 Ton (US)</td>
+                <td class="py-2.5">2,000 lbs (~0.907 Metric Tonnes)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
 <footer class="text-center text-xs text-gray-500 py-6 border-t border-gray-800 mt-8">
   <p>Estimates are approximate. Actual quantities may vary based on material compaction and site conditions.</p>
 </footer>
@@ -452,6 +539,88 @@ function updateConversions() {
     convDepth.textContent = '';
   }
 }
+
+// --- Unit Conversion Section ---
+const convUnits = {
+  length: [
+    { name: 'Feet', factor: 1 },
+    { name: 'Inches', factor: 12 },
+    { name: 'Meters', factor: 0.3048 },
+    { name: 'Centimeters', factor: 30.48 }
+  ],
+  area: [
+    { name: 'Square Feet', factor: 1 },
+    { name: 'Square Meters', factor: 0.092903 },
+    { name: 'Square Yards', factor: 0.111111 }
+  ],
+  volume: [
+    { name: 'Cubic Feet', factor: 1 },
+    { name: 'Cubic Yards', factor: 0.037037 },
+    { name: 'Cubic Meters', factor: 0.0283168 },
+    { name: 'Liters', factor: 28.3168 }
+  ],
+  weight: [
+    { name: 'Pounds', factor: 1 },
+    { name: 'Short Tons', factor: 0.0005 },
+    { name: 'Metric Tonnes', factor: 0.000453592 },
+    { name: 'Kilograms', factor: 0.453592 }
+  ]
+};
+
+function updateConvUnits() {
+  const category = document.getElementById('conv-category').value;
+  const fromSelect = document.getElementById('conv-from-unit');
+  const toSelect = document.getElementById('conv-to-unit');
+  const units = convUnits[category];
+
+  fromSelect.innerHTML = '';
+  toSelect.innerHTML = '';
+
+  units.forEach((u, i) => {
+    const optFrom = document.createElement('option');
+    optFrom.value = i;
+    optFrom.textContent = u.name;
+    fromSelect.appendChild(optFrom);
+
+    const optTo = document.createElement('option');
+    optTo.value = i;
+    optTo.textContent = u.name;
+    toSelect.appendChild(optTo);
+  });
+
+  // Default: set "to" to second option if available
+  if (units.length > 1) {
+    toSelect.value = 1;
+  }
+
+  performConversion();
+}
+
+function performConversion() {
+  const category = document.getElementById('conv-category').value;
+  const inputVal = parseFloat(document.getElementById('conv-input-value').value) || 0;
+  const fromIdx = parseInt(document.getElementById('conv-from-unit').value);
+  const toIdx = parseInt(document.getElementById('conv-to-unit').value);
+  const units = convUnits[category];
+
+  // Convert: input -> base unit -> output
+  // factor = how many of this unit per 1 base unit
+  // So base = input / fromFactor, result = base * toFactor
+  const fromFactor = units[fromIdx].factor;
+  const toFactor = units[toIdx].factor;
+
+  const baseValue = inputVal / fromFactor;
+  const result = baseValue * toFactor;
+
+  const resultEl = document.getElementById('conv-result');
+  const labelEl = document.getElementById('conv-result-label');
+
+  resultEl.textContent = result % 1 === 0 ? result.toString() : result.toFixed(4);
+  labelEl.textContent = units[toIdx].name;
+}
+
+// Initialize converter
+updateConvUnits();
 
 // Init
 populateMaterials();
